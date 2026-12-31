@@ -1,10 +1,18 @@
 """Automated market & macro data updater for the Macro Regime Diagnosis Dashboard.
 
-Fetches trailing 3-month (M3 / M2 / M1) signals and latest spot levels from:
-  - FRED API (DGS10, DGS2, T10Y2Y, T10YIE, DFII10, BAMLH0A0HYM2) [requires FRED_API_KEY]
-  - Yahoo Finance via yfinance (^GSPC, DX-Y.NYB, GC=F, HG=F, CL=F, DBC/PDBC proxy for BCOM)
+Fetches:
+  1. Fast Market -> Macro trailing 3-month (M3 / M2 / M1) signals from:
+     - Yahoo Finance via yfinance (^GSPC, DX-Y.NYB, GC=F, HG=F, DBC proxy for BCOM)
+     - FRED API (DGS10, DGS2, T10Y2Y, T10YIE, DFII10, BAMLH0A0HYM2) [requires FRED_API_KEY]
+  2. Slow-Moving Cycle Phase Layer (6 indicators, 6-12M horizon) from FRED:
+     - Core CPI YoY % (CPILFESL)
+     - PMI (optional ISM_PMI env override; otherwise FRED-calibrated proxy from INDPRO + AMTMNO)
+     - Unemployment & Sahm Rule (UNRATE, SAHMREALTIME)
+     - Policy Stance (FEDFUNDS 6M Δ & DGS2 - FEDFUNDS spread)
+     - Industrial Production YoY % (INDPRO)
+     - HY Credit Spreads (BAMLH0A0HYM2 level & 6M Δ)
 
-Writes normalized scores [-1, +1] and human-readable trails to data/live_data.json.
+Writes normalized scores, trails, and Model-Suggested Cycle Phase to data/live_data.json.
 Per-source failures degrade gracefully so a single blip never breaks deployment.
 """
 
@@ -12,6 +20,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import math
 import os
 from pathlib import Path
 from typing import Any
@@ -24,13 +33,13 @@ OUT_PATH = Path(__file__).parent / "data" / "live_data.json"
 
 
 def clip_score(val: float, scale: float) -> float:
-    """Map raw monthly move to [-1, +1] using a tanh-like linear clip."""
+    """Map raw monthly move to [-1, +1] using a linear clip."""
     if scale <= 0 or np.isnan(val):
         return 0.0
     return float(np.round(np.clip(val / scale, -1.0, 1.0), 2))
 
 
-def fetch_fred_series(series_id: str, api_key: str, days_back: int = 160) -> pd.Series:
+def fetch_fred_series(series_id: str, api_key: str, days_back: int = 560) -> pd.Series:
     start = (dt.date.today() - dt.timedelta(days=days_back)).isoformat()
     url = (
         f"https://api.stlouisfed.org/fred/series/observations"
@@ -46,6 +55,8 @@ def fetch_fred_series(series_id: str, api_key: str, days_back: int = 160) -> pd.
             continue
         dates.append(pd.Timestamp(r["date"]))
         vals.append(float(v))
+    if not vals:
+        raise RuntimeError(f"Empty FRED series {series_id}")
     return pd.Series(vals, index=pd.DatetimeIndex(dates), name=series_id).sort_index()
 
 
@@ -76,6 +87,145 @@ def fetch_yf_monthly_returns(ticker: str) -> tuple[list[float], float, float]:
     return rets, float(close.iloc[-1]), float(rets[-1])
 
 
+def classify_cycle_phase(ind: dict[str, float]) -> dict[str, Any]:
+    """Classify the slower 5-phase macro cycle using 6 structural indicators.
+
+    Expected keys in `ind`:
+      - core_cpi_yoy (%): e.g. 2.9
+      - pmi (index, 50 = neutral): e.g. 49.8
+      - unrate (%): e.g. 4.0
+      - sahm (pp): e.g. 0.15
+      - ff_6m_bps (bps change in FEDFUNDS over 6M): e.g. +50
+      - spread_2y_ff_bps (DGS2 - FEDFUNDS in bps): e.g. +45
+      - indpro_yoy (%): e.g. +1.2
+      - hy_oas_bps (bps): e.g. 355
+    """
+    cpi = ind["core_cpi_yoy"]
+    pmi = ind["pmi"]
+    unrate = ind["unrate"]
+    sahm = ind["sahm"]
+    ff6 = ind["ff_6m_bps"]
+    s2ff = ind["spread_2y_ff_bps"]
+    ip = ind["indpro_yoy"]
+    hy = ind["hy_oas_bps"]
+
+    scores = {
+        "Recovery": 0.0,
+        "Growth": 0.0,
+        "Policy Normalization": 0.0,
+        "Late-Cycle Optimism": 0.0,
+        "Recession": 0.0,
+    }
+
+    # 1. Core CPI YoY (%)
+    if cpi >= 2.8:
+        scores["Policy Normalization"] += 1.6
+        scores["Late-Cycle Optimism"] += 0.3
+    elif 2.2 <= cpi < 2.8:
+        scores["Late-Cycle Optimism"] += 1.1
+        scores["Growth"] += 0.9
+        scores["Policy Normalization"] += 0.4
+    else:  # < 2.2%
+        scores["Recovery"] += 1.3
+        scores["Growth"] += 0.7
+        scores["Recession"] += 0.5
+
+    # 2. PMI (50 = expansion/contraction threshold)
+    if pmi < 47.5:
+        scores["Recession"] += 1.8
+        scores["Recovery"] += 0.4
+    elif 47.5 <= pmi < 50.2:
+        scores["Policy Normalization"] += 0.8
+        scores["Recovery"] += 0.9
+        scores["Recession"] += 0.5
+        scores["Late-Cycle Optimism"] += 0.4
+    elif 50.2 <= pmi < 52.5:
+        scores["Late-Cycle Optimism"] += 1.2
+        scores["Policy Normalization"] += 0.7
+        scores["Growth"] += 0.9
+    else:  # >= 52.5
+        scores["Growth"] += 1.7
+        scores["Late-Cycle Optimism"] += 0.8
+
+    # 3. Labor Market (UNRATE & Sahm Rule)
+    if sahm >= 0.50:
+        scores["Recession"] += 2.6
+    elif sahm >= 0.35:
+        scores["Recession"] += 1.1
+        scores["Late-Cycle Optimism"] += 0.5
+    else:
+        if unrate >= 4.8:
+            scores["Recovery"] += 1.4
+        elif unrate <= 4.3:
+            scores["Policy Normalization"] += 1.0
+            scores["Late-Cycle Optimism"] += 1.0
+            scores["Growth"] += 0.8
+        else:
+            scores["Growth"] += 0.7
+            scores["Recovery"] += 0.5
+
+    # 4. Policy Stance (FEDFUNDS 6M Δ & DGS2 - FEDFUNDS)
+    if ff6 >= 20 or s2ff >= 25:
+        scores["Policy Normalization"] += 2.2
+    elif ff6 <= -25 and (sahm >= 0.40 or hy >= 450):
+        scores["Recession"] += 1.7
+        scores["Recovery"] += 0.9
+    elif ff6 <= -25 and hy < 400 and pmi >= 49.0:
+        scores["Late-Cycle Optimism"] += 1.8
+        scores["Recovery"] += 0.8
+    else:  # On hold / neutral
+        scores["Late-Cycle Optimism"] += 1.2
+        scores["Growth"] += 1.1
+
+    # 5. Industrial Production YoY (%)
+    if ip <= -1.0:
+        scores["Recession"] += 1.4
+        scores["Recovery"] += 0.4
+    elif -1.0 < ip < 1.5:
+        scores["Policy Normalization"] += 0.7
+        scores["Late-Cycle Optimism"] += 0.7
+        scores["Recovery"] += 0.5
+    else:
+        scores["Growth"] += 1.3
+        scores["Late-Cycle Optimism"] += 0.6
+
+    # 6. HY Credit Spreads (BAML OAS, bps)
+    if hy >= 475:
+        scores["Recession"] += 1.8
+        scores["Recovery"] += 0.4
+    elif 400 <= hy < 475:
+        scores["Policy Normalization"] += 0.6
+        scores["Recession"] += 0.7
+        scores["Recovery"] += 0.6
+    else:  # < 400 bps (healthy / Dollar Smile gate open)
+        scores["Late-Cycle Optimism"] += 1.1
+        scores["Growth"] += 1.0
+        scores["Policy Normalization"] += 0.7
+
+    # Softmax into clean probabilities (temperature = 1.15 for calibrated separation)
+    temp = 1.15
+    max_s = max(scores.values())
+    exps = {k: math.exp((v - max_s) / temp) for k, v in scores.items()}
+    total = sum(exps.values())
+    probs = {k: round(v / total * 100.0, 1) for k, v in exps.items()}
+
+    ranked = sorted(probs.items(), key=lambda kv: kv[1], reverse=True)
+    top_phase, top_prob = ranked[0]
+    runner_phase, runner_prob = ranked[1]
+
+    return {
+        "suggested": top_phase,
+        "confidence": top_prob,
+        "runner_up": runner_phase,
+        "runner_up_prob": runner_prob,
+        "probabilities": probs,
+        "rationale": (
+            f"Core CPI {cpi:.1f}% YoY, PMI {pmi:.1f}, UNRATE {unrate:.1f}% (Sahm {sahm:.2f}), "
+            f"Fed 6M {ff6:+.0f}bp (2Y-FF {s2ff:+.0f}bp), IP {ip:+.1f}% YoY, HY OAS {hy:.0f}bp."
+        ),
+    }
+
+
 def main() -> None:
     fred_key = os.getenv("FRED_API_KEY", "").strip()
     now_utc = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
@@ -86,7 +236,6 @@ def main() -> None:
 
     # --- 1. Market-Price Assets via yfinance ---
     yf_specs = [
-        # (dashboard_key, ticker, label, pct_scale_per_month, sign)
         ("spx", "^GSPC", "SPX", 4.5, 1.0),
         ("dxy", "DX-Y.NYB", "DXY", 2.5, 1.0),
         ("bcom", "DBC", "BCOM proxy (DBC)", 5.0, 1.0),
@@ -103,10 +252,9 @@ def main() -> None:
             errors.append(f"{key} ({ticker}): {exc}")
 
     # --- 2. Rates, Breakevens, Real Yields & Credit via FRED ---
+    fred_latest: dict[str, pd.Series] = {}
     if fred_key:
-        # Bond price direction = -yield change (higher yield => negative duration score)
         fred_specs = [
-            # (key, series_id, scale_in_pts_or_pct, sign, fmt_suffix)
             ("dur10", "DGS10", 0.35, -1.0, "bp"),
             ("dur2", "DGS2", 0.35, -1.0, "bp"),
             ("curve", "T10Y2Y", 0.25, 1.0, "bp"),
@@ -116,7 +264,8 @@ def main() -> None:
         ]
         for key, sid, scale, sign, mode in fred_specs:
             try:
-                s = fetch_fred_series(sid, fred_key)
+                s = fetch_fred_series(sid, fred_key, days_back=240)
+                fred_latest[sid] = s
                 chgs, last_val, _ = monthly_changes_fred(s)
                 scores = [clip_score(sign * c, scale) for c in chgs]
                 if mode == "hy":
@@ -128,18 +277,108 @@ def main() -> None:
             except Exception as exc:
                 errors.append(f"{key} ({sid}): {exc}")
     else:
-        errors.append("FRED_API_KEY not set — rates/credit tie-breakers retained from embedded defaults.")
+        errors.append("FRED_API_KEY not set — rates/credit & cycle indicators retained from embedded defaults.")
+
+    # --- 3. Slow-Moving Cycle Phase Layer (6 Indicators) ---
+    cycle_indicators = {
+        "core_cpi_yoy": 2.9,
+        "pmi": 49.8,
+        "pmi_source": "Baseline (Dec 2026)",
+        "unrate": 4.0,
+        "sahm": 0.15,
+        "ff_6m_bps": 50.0,
+        "spread_2y_ff_bps": 45.0,
+        "indpro_yoy": 1.2,
+        "hy_oas_bps": 355.0,
+    }
+    cycle_live_count = 0
+
+    if fred_key:
+        try:
+            cpi_s = fetch_fred_series("CPILFESL", fred_key, days_back=560).resample("ME").last().dropna()
+            if len(cpi_s) >= 13:
+                cycle_indicators["core_cpi_yoy"] = round((cpi_s.iloc[-1] / cpi_s.iloc[-13] - 1.0) * 100.0, 2)
+                cycle_live_count += 1
+        except Exception as exc:
+            errors.append(f"Cycle CPILFESL: {exc}")
+
+        try:
+            ip_s = fetch_fred_series("INDPRO", fred_key, days_back=560).resample("ME").last().dropna()
+            if len(ip_s) >= 13:
+                ip_yoy = (ip_s.iloc[-1] / ip_s.iloc[-13] - 1.0) * 100.0
+                cycle_indicators["indpro_yoy"] = round(ip_yoy, 2)
+                cycle_live_count += 1
+        except Exception as exc:
+            errors.append(f"Cycle INDPRO: {exc}")
+            ip_yoy = cycle_indicators["indpro_yoy"]
+
+        # PMI: allow explicit ISM_PMI env override; else calibrated proxy from INDPRO + AMTMNO YoY
+        env_pmi = os.getenv("ISM_PMI", "").strip()
+        if env_pmi:
+            try:
+                cycle_indicators["pmi"] = round(float(env_pmi), 1)
+                cycle_indicators["pmi_source"] = "ISM_PMI override"
+                cycle_live_count += 1
+            except ValueError:
+                errors.append(f"Invalid ISM_PMI override: {env_pmi}")
+        else:
+            try:
+                no_s = fetch_fred_series("AMTMNO", fred_key, days_back=560).resample("ME").last().dropna()
+                if len(no_s) >= 13:
+                    no_yoy = (no_s.iloc[-1] / no_s.iloc[-13] - 1.0) * 100.0
+                    # Calibrated mapping: 0% avg YoY ~ 49.5 PMI, +3% ~ 52.5, -4% ~ 45.5
+                    pmi_proxy = float(np.clip(49.5 + 0.55 * cycle_indicators["indpro_yoy"] + 0.35 * no_yoy, 38.0, 65.0))
+                    cycle_indicators["pmi"] = round(pmi_proxy, 1)
+                    cycle_indicators["pmi_source"] = "FRED:INDPRO+AMTMNO Proxy"
+                    cycle_live_count += 1
+            except Exception as exc:
+                errors.append(f"Cycle PMI proxy (AMTMNO): {exc}")
+
+        try:
+            u_s = fetch_fred_series("UNRATE", fred_key, days_back=420).resample("ME").last().dropna()
+            cycle_indicators["unrate"] = round(float(u_s.iloc[-1]), 2)
+            cycle_live_count += 1
+        except Exception as exc:
+            errors.append(f"Cycle UNRATE: {exc}")
+
+        try:
+            sahm_s = fetch_fred_series("SAHMREALTIME", fred_key, days_back=240).dropna()
+            cycle_indicators["sahm"] = round(float(sahm_s.iloc[-1]), 2)
+            cycle_live_count += 1
+        except Exception as exc:
+            errors.append(f"Cycle SAHMREALTIME: {exc}")
+
+        try:
+            ff_s = fetch_fred_series("FEDFUNDS", fred_key, days_back=400).resample("ME").last().dropna()
+            ff_now = float(ff_s.iloc[-1])
+            ff_6m = float(ff_s.iloc[-7]) if len(ff_s) >= 7 else float(ff_s.iloc[0])
+            cycle_indicators["ff_6m_bps"] = round((ff_now - ff_6m) * 100.0, 0)
+            if "DGS2" in fred_latest:
+                dgs2_now = float(fred_latest["DGS2"].iloc[-1])
+                cycle_indicators["spread_2y_ff_bps"] = round((dgs2_now - ff_now) * 100.0, 0)
+            cycle_live_count += 1
+        except Exception as exc:
+            errors.append(f"Cycle FEDFUNDS: {exc}")
+
+        if "BAMLH0A0HYM2" in fred_latest:
+            cycle_indicators["hy_oas_bps"] = round(float(fred_latest["BAMLH0A0HYM2"].iloc[-1]) * 100.0, 0)
+            cycle_live_count += 1
+
+    cycle_diag = classify_cycle_phase(cycle_indicators)
+    cycle_diag["indicators"] = cycle_indicators
+    cycle_diag["live_sources"] = cycle_live_count
 
     payload = {
         "updated_at": now_utc,
         "date_label": today_label,
         "assets": assets,
+        "cycle_phase": cycle_diag,
         "warnings": errors,
     }
 
     OUT_PATH.parent.mkdir(parents=True, exist_ok=True)
     OUT_PATH.write_text(json.dumps(payload, indent=2), encoding="utf-8")
-    print(f"Wrote {len(assets)} updated asset series to {OUT_PATH}")
+    print(f"Wrote {len(assets)} asset series + Cycle Phase ({cycle_diag['suggested']} {cycle_diag['confidence']}%) to {OUT_PATH}")
     if errors:
         print("Warnings:")
         for e in errors:

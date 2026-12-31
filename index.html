@@ -70,6 +70,65 @@
       </div>
     </section>
 
+
+    <!-- Slow-Moving Cycle Phase Diagnostic Engine (6 Structural Indicators) -->
+    <section class="bg-white rounded-lg border border-slate-200 p-4 card-shadow space-y-3">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Slow-Moving Cycle Engine (6–12M):</span>
+          <span id="cycleSuggestedBadge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-bold bg-[#1b365d] text-white">Model: Policy Normalization (93.5%)</span>
+          <span id="cycleSyncStatus" class="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">Aligned with Model</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="applyCycleModelBtn" class="px-2.5 py-1 rounded text-xs font-semibold bg-[#0072B2] text-white hover:bg-sky-700 transition">Sync Dropdown to Model</button>
+          <span id="cycleDataSourceBadge" class="text-xs text-slate-500 font-mono">Dec 31, 2026 Baseline (6 FRED/PMI inputs)</span>
+        </div>
+      </div>
+
+      <!-- 6 Editable / Auto-Hydrated Structural Cycle Inputs -->
+      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 pt-1">
+        <div class="bg-slate-50 rounded border border-slate-200 p-2">
+          <label for="cycCpi" class="block text-[11px] font-bold text-slate-600 uppercase">Core CPI YoY (%)</label>
+          <input id="cycCpi" type="number" step="0.1" value="2.9" class="cyc-input mt-1 w-full bg-white border border-slate-300 rounded px-2 py-1 text-xs font-mono font-bold text-slate-800">
+          <div class="text-[10px] text-slate-500 mt-0.5">FRED: CPILFESL</div>
+        </div>
+        <div class="bg-slate-50 rounded border border-slate-200 p-2">
+          <label for="cycPmi" class="block text-[11px] font-bold text-slate-600 uppercase">PMI (50 = Neut.)</label>
+          <input id="cycPmi" type="number" step="0.1" value="49.8" class="cyc-input mt-1 w-full bg-white border border-slate-300 rounded px-2 py-1 text-xs font-mono font-bold text-slate-800">
+          <div id="cycPmiSrc" class="text-[10px] text-slate-500 mt-0.5">ISM / New Orders Proxy</div>
+        </div>
+        <div class="bg-slate-50 rounded border border-slate-200 p-2">
+          <label for="cycUnrate" class="block text-[11px] font-bold text-slate-600 uppercase">UNRATE / Sahm</label>
+          <div class="flex gap-1 mt-1">
+            <input id="cycUnrate" type="number" step="0.1" value="4.0" title="UNRATE %" class="cyc-input w-1/2 bg-white border border-slate-300 rounded px-1.5 py-1 text-xs font-mono font-bold text-slate-800">
+            <input id="cycSahm" type="number" step="0.05" value="0.15" title="Sahm Rule pp" class="cyc-input w-1/2 bg-white border border-slate-300 rounded px-1.5 py-1 text-xs font-mono font-bold text-slate-800">
+          </div>
+          <div class="text-[10px] text-slate-500 mt-0.5">FRED: UNRATE / SAHM</div>
+        </div>
+        <div class="bg-slate-50 rounded border border-slate-200 p-2">
+          <label for="cycFf6" class="block text-[11px] font-bold text-slate-600 uppercase">Fed 6M / 2Y-FF (bp)</label>
+          <div class="flex gap-1 mt-1">
+            <input id="cycFf6" type="number" step="5" value="50" title="FEDFUNDS 6M Δ bps" class="cyc-input w-1/2 bg-white border border-slate-300 rounded px-1.5 py-1 text-xs font-mono font-bold text-slate-800">
+            <input id="cycS2ff" type="number" step="5" value="45" title="DGS2 - FEDFUNDS bps" class="cyc-input w-1/2 bg-white border border-slate-300 rounded px-1.5 py-1 text-xs font-mono font-bold text-slate-800">
+          </div>
+          <div class="text-[10px] text-slate-500 mt-0.5">FRED: FEDFUNDS / DGS2</div>
+        </div>
+        <div class="bg-slate-50 rounded border border-slate-200 p-2">
+          <label for="cycIp" class="block text-[11px] font-bold text-slate-600 uppercase">Ind. Prod YoY (%)</label>
+          <input id="cycIp" type="number" step="0.1" value="1.2" class="cyc-input mt-1 w-full bg-white border border-slate-300 rounded px-2 py-1 text-xs font-mono font-bold text-slate-800">
+          <div class="text-[10px] text-slate-500 mt-0.5">FRED: INDPRO</div>
+        </div>
+        <div class="bg-slate-50 rounded border border-slate-200 p-2">
+          <label for="cycHy" class="block text-[11px] font-bold text-slate-600 uppercase">HY OAS (bps)</label>
+          <input id="cycHy" type="number" step="5" value="355" class="cyc-input mt-1 w-full bg-white border border-slate-300 rounded px-2 py-1 text-xs font-mono font-bold text-slate-800">
+          <div class="text-[10px] text-slate-500 mt-0.5">FRED: BAMLH0A0HYM2</div>
+        </div>
+      </div>
+
+      <!-- 5-Phase Probability Distribution Pills -->
+      <div id="cycleProbStrip" class="grid grid-cols-2 sm:grid-cols-5 gap-2 pt-0.5"></div>
+    </section>
+
     <!-- Top Live Diagnosis KPI Cards -->
     <section class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
       <div class="bg-white rounded-lg border border-slate-200 border-t-4 border-t-[#0072B2] p-4 card-shadow">
@@ -277,7 +336,7 @@
       "Recovery":             { trend: "Long Eq, Short Dur, Short USD, Long Cmdty", alignedRegimes: ["non_infl_growth", "easy_money", "infl_growth"] },
       "Growth":               { trend: "Long Eq, Long Cmdty", alignedRegimes: ["non_infl_growth", "easy_money", "infl_growth", "higher_growth"] },
       "Policy Normalization": { trend: "Cond. Eq, Avoid Dur, Long USD, Long Cmdty", alignedRegimes: ["tight_policy", "supply_shock", "infl_growth", "higher_growth"] },
-      "Late-Cycle Optimism":  { trend: "Long Eq, Long Dur, Short USD", alignedRegimes: ["non_infl_growth", "easy_money", "policy_rescue"] },
+      "Late-Cycle Optimism":  { trend: "Long Eq, Long Dur, Cond. USD (Smile Gate)", alignedRegimes: ["non_infl_growth", "easy_money", "policy_rescue"] },
       "Recession":            { trend: "Short Eq, Long Dur, Short Cmdty", alignedRegimes: ["downside_demand", "policy_rescue"] }
     };
 
@@ -619,7 +678,7 @@
     }
 
     // Event bindings
-    document.getElementById("cycleSelect").addEventListener("change", (e) => { state.cycle = e.target.value; updateDashboardOnly(); });
+    document.getElementById("cycleSelect").addEventListener("change", (e) => { state.cycle = e.target.value; cycleModelState.manualOverride = (state.cycle !== cycleModelState.suggested); renderCycleEngine(false); updateDashboardOnly(); });
     document.getElementById("sliderG").addEventListener("input", (e) => { state.G[2] = parseFloat(e.target.value); updateDashboardOnly(); });
     document.getElementById("sliderI").addEventListener("input", (e) => { state.I[2] = parseFloat(e.target.value); updateDashboardOnly(); });
     document.getElementById("sliderR").addEventListener("input", (e) => { state.R[2] = parseFloat(e.target.value); updateDashboardOnly(); });
@@ -660,7 +719,157 @@
       });
     });
 
+
+    // =========================================================================
+    // 3B. SLOW-MOVING 6-INDICATOR CYCLE PHASE ENGINE (MIRRORS update_data.py)
+    // =========================================================================
+    let cycleModelState = {
+      core_cpi_yoy: 2.9,
+      pmi: 49.8,
+      pmi_source: "ISM / New Orders Proxy",
+      unrate: 4.0,
+      sahm: 0.15,
+      ff_6m_bps: 50,
+      spread_2y_ff_bps: 45,
+      indpro_yoy: 1.2,
+      hy_oas_bps: 355,
+      suggested: "Policy Normalization",
+      confidence: 93.5,
+      manualOverride: false
+    };
+
+    function classifyCyclePhaseJS(ind) {
+      const { core_cpi_yoy: cpi, pmi, unrate, sahm, ff_6m_bps: ff6, spread_2y_ff_bps: s2ff, indpro_yoy: ip, hy_oas_bps: hy } = ind;
+      const scores = { "Recovery": 0, "Growth": 0, "Policy Normalization": 0, "Late-Cycle Optimism": 0, "Recession": 0 };
+
+      if (cpi >= 2.8) { scores["Policy Normalization"] += 1.6; scores["Late-Cycle Optimism"] += 0.3; }
+      else if (cpi >= 2.2) { scores["Late-Cycle Optimism"] += 1.1; scores["Growth"] += 0.9; scores["Policy Normalization"] += 0.4; }
+      else { scores["Recovery"] += 1.3; scores["Growth"] += 0.7; scores["Recession"] += 0.5; }
+
+      if (pmi < 47.5) { scores["Recession"] += 1.8; scores["Recovery"] += 0.4; }
+      else if (pmi < 50.2) { scores["Policy Normalization"] += 0.8; scores["Recovery"] += 0.9; scores["Recession"] += 0.5; scores["Late-Cycle Optimism"] += 0.4; }
+      else if (pmi < 52.5) { scores["Late-Cycle Optimism"] += 1.2; scores["Policy Normalization"] += 0.7; scores["Growth"] += 0.9; }
+      else { scores["Growth"] += 1.7; scores["Late-Cycle Optimism"] += 0.8; }
+
+      if (sahm >= 0.50) { scores["Recession"] += 2.6; }
+      else if (sahm >= 0.35) { scores["Recession"] += 1.1; scores["Late-Cycle Optimism"] += 0.5; }
+      else {
+        if (unrate >= 4.8) scores["Recovery"] += 1.4;
+        else if (unrate <= 4.3) { scores["Policy Normalization"] += 1.0; scores["Late-Cycle Optimism"] += 1.0; scores["Growth"] += 0.8; }
+        else { scores["Growth"] += 0.7; scores["Recovery"] += 0.5; }
+      }
+
+      if (ff6 >= 20 || s2ff >= 25) { scores["Policy Normalization"] += 2.2; }
+      else if (ff6 <= -25 && (sahm >= 0.40 || hy >= 450)) { scores["Recession"] += 1.7; scores["Recovery"] += 0.9; }
+      else if (ff6 <= -25 && hy < 400 && pmi >= 49.0) { scores["Late-Cycle Optimism"] += 1.8; scores["Recovery"] += 0.8; }
+      else { scores["Late-Cycle Optimism"] += 1.2; scores["Growth"] += 1.1; }
+
+      if (ip <= -1.0) { scores["Recession"] += 1.4; scores["Recovery"] += 0.4; }
+      else if (ip < 1.5) { scores["Policy Normalization"] += 0.7; scores["Late-Cycle Optimism"] += 0.7; scores["Recovery"] += 0.5; }
+      else { scores["Growth"] += 1.3; scores["Late-Cycle Optimism"] += 0.6; }
+
+      if (hy >= 475) { scores["Recession"] += 1.8; scores["Recovery"] += 0.4; }
+      else if (hy >= 400) { scores["Policy Normalization"] += 0.6; scores["Recession"] += 0.7; scores["Recovery"] += 0.6; }
+      else { scores["Late-Cycle Optimism"] += 1.1; scores["Growth"] += 1.0; scores["Policy Normalization"] += 0.7; }
+
+      const temp = 1.15;
+      const maxS = Math.max(...Object.values(scores));
+      const exps = {};
+      let total = 0;
+      for (const [k, v] of Object.entries(scores)) {
+        exps[k] = Math.exp((v - maxS) / temp);
+        total += exps[k];
+      }
+      const probs = {};
+      for (const [k, v] of Object.entries(exps)) probs[k] = Math.round((v / total) * 1000) / 10;
+      const ranked = Object.entries(probs).sort((a, b) => b[1] - a[1]);
+      return { suggested: ranked[0][0], confidence: ranked[0][1], probs };
+    }
+
+    function renderCycleEngine(autoSyncDropdown = false) {
+      const res = classifyCyclePhaseJS(cycleModelState);
+      cycleModelState.suggested = res.suggested;
+      cycleModelState.confidence = res.confidence;
+
+      if (autoSyncDropdown && !cycleModelState.manualOverride) {
+        state.cycle = res.suggested;
+        const sel = document.getElementById("cycleSelect");
+        if (sel) sel.value = state.cycle;
+      }
+
+      const badge = document.getElementById("cycleSuggestedBadge");
+      if (badge) badge.textContent = `Model: ${res.suggested} (${res.confidence.toFixed(1)}%)`;
+
+      const status = document.getElementById("cycleSyncStatus");
+      if (status) {
+        if (state.cycle === res.suggested) {
+          status.textContent = "Aligned with Model";
+          status.className = "inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200";
+        } else {
+          status.textContent = `Manual PM Override (${state.cycle})`;
+          status.className = "inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200";
+        }
+      }
+
+      const strip = document.getElementById("cycleProbStrip");
+      if (strip) {
+        const order = ["Recovery", "Growth", "Policy Normalization", "Late-Cycle Optimism", "Recession"];
+        strip.innerHTML = order.map(ph => {
+          const p = res.probs[ph] || 0;
+          const isTop = ph === res.suggested;
+          const isActive = ph === state.cycle;
+          const border = isActive ? "border-[#0072B2] bg-sky-50/70" : "border-slate-200 bg-slate-50/60";
+          const barCol = isTop ? "bg-[#1b365d]" : "bg-slate-400";
+          return `<div class="rounded border ${border} px-2.5 py-1.5">
+            <div class="flex items-center justify-between text-[11px] font-bold text-slate-700">
+              <span class="truncate">${ph}</span>
+              <span class="font-mono ${isTop ? 'text-[#1b365d]' : 'text-slate-500'}">${p.toFixed(1)}%</span>
+            </div>
+            <div class="w-full h-1.5 bg-slate-200 rounded-full mt-1 overflow-hidden">
+              <div class="h-full ${barCol} rounded-full" style="width:${Math.min(100, p)}%"></div>
+            </div>
+          </div>`;
+        }).join("");
+      }
+    }
+
+    function bindCycleInputs() {
+      const map = [
+        ["cycCpi", "core_cpi_yoy"],
+        ["cycPmi", "pmi"],
+        ["cycUnrate", "unrate"],
+        ["cycSahm", "sahm"],
+        ["cycFf6", "ff_6m_bps"],
+        ["cycS2ff", "spread_2y_ff_bps"],
+        ["cycIp", "indpro_yoy"],
+        ["cycHy", "hy_oas_bps"],
+      ];
+      map.forEach(([id, key]) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.addEventListener("input", () => {
+          const v = parseFloat(el.value);
+          if (!Number.isNaN(v)) {
+            cycleModelState[key] = v;
+            renderCycleEngine(false);
+          }
+        });
+      });
+      const btn = document.getElementById("applyCycleModelBtn");
+      if (btn) {
+        btn.addEventListener("click", () => {
+          cycleModelState.manualOverride = false;
+          state.cycle = cycleModelState.suggested;
+          document.getElementById("cycleSelect").value = state.cycle;
+          renderCycleEngine(false);
+          updateDashboardOnly();
+        });
+      }
+    }
+
     // Init
+    bindCycleInputs();
+    renderCycleEngine(false);
     renderFedNlp();
     updateAll();
   </script>
@@ -684,6 +893,24 @@
             updatedCount++;
           }
         });
+        if (snap.cycle_phase && snap.cycle_phase.indicators) {
+          const ci = snap.cycle_phase.indicators;
+          Object.assign(cycleModelState, ci);
+          const setVal = (id, v) => { const el = document.getElementById(id); if (el && v !== undefined) el.value = v; };
+          setVal("cycCpi", ci.core_cpi_yoy);
+          setVal("cycPmi", ci.pmi);
+          setVal("cycUnrate", ci.unrate);
+          setVal("cycSahm", ci.sahm);
+          setVal("cycFf6", ci.ff_6m_bps);
+          setVal("cycS2ff", ci.spread_2y_ff_bps);
+          setVal("cycIp", ci.indpro_yoy);
+          setVal("cycHy", ci.hy_oas_bps);
+          const pmiSrc = document.getElementById("cycPmiSrc");
+          if (pmiSrc && ci.pmi_source) pmiSrc.textContent = ci.pmi_source;
+          const srcBadge = document.getElementById("cycleDataSourceBadge");
+          if (srcBadge) srcBadge.textContent = `Live FRED Sync (${snap.cycle_phase.live_sources || 0}/6 feeds · ${snap.date_label || ""})`;
+          renderCycleEngine(true);
+        }
         if (updatedCount > 0) {
           const anchorP = document.querySelector("header p");
           if (anchorP && snap.date_label) {

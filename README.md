@@ -24,3 +24,15 @@ Open `index.html` directly in any browser—if `data/live_data.json` is unavaila
 - **Yahoo Finance (`yfinance`):** `^GSPC` (SPX), `DX-Y.NYB` (DXY), `DBC` (BCOM proxy), `GC=F` (Gold), `HG=F` (Copper).
 - **FRED API:** `DGS10`, `DGS2`, `T10Y2Y`, `T10YIE`, `DFII10`, `BAMLH0A0HYM2` (HY OAS).
 - **Manual / Interactive:** Macro `ΔE[G] / ΔE[I] / ΔE[R]` sliders, Fed NLP checklist, and scenario presets stay interactive in the browser.
+
+
+## Slow-Moving Cycle Phase Auto-Assessment (6 Indicators)
+Every scheduled run of `update_data.py` also reassesses the prevailing **Active Cycle Phase** (`Recovery`, `Growth`, `Policy Normalization`, `Late-Cycle Optimism`, `Recession`) using six 6–12M structural indicators from FRED:
+- **Core CPI YoY** (`CPILFESL`)
+- **PMI** (FRED `INDPRO` + `AMTMNO` New Orders calibrated proxy by default, or set optional `ISM_PMI` secret/env var for direct ISM headline print)
+- **Unemployment & Sahm Rule** (`UNRATE`, `SAHMREALTIME`)
+- **Policy Stance** (`FEDFUNDS` 6M change & `DGS2 − FEDFUNDS` spread)
+- **Industrial Production YoY** (`INDPRO`)
+- **High-Yield OAS** (`BAMLH0A0HYM2`)
+
+On page load, the dashboard auto-syncs the Active Cycle Phase dropdown to the live model suggestion while keeping full manual PM override control.
