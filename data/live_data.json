@@ -1,0 +1,8 @@
+{
+  "updated_at": "2026-12-30 UTC (embedded baseline)",
+  "date_label": "December 30, 2026",
+  "assets": {},
+  "warnings": [
+    "Seed file \u2014 run GitHub Action 'Refresh Macro Regime Dashboard' to populate live FRED + yfinance data."
+  ]
+}

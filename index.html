@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Live 3M Weighted Macro &amp; Market Regime Diagnosis Dashboard (Dec 30, 2026)</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+    body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; background: #f8fafc; color: #0f172a; }
+    input[type="range"] { accent-color: #0072B2; }
+    .card-shadow { box-shadow: 0 1px 3px rgba(15,23,42,0.06), 0 1px 2px rgba(15,23,42,0.04); }
+  </style>
+</head>
+<body class="min-h-screen antialiased">
+  <!-- Header -->
+  <header class="bg-[#1b365d] text-white border-b-4 border-[#0072B2]">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+      <div>
+        <div class="text-xs font-bold uppercase tracking-widest text-sky-300">Bidirectional Global Macro Diagnostic Engine &middot; 3-Month Recency-Weighted</div>
+        <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight mt-0.5">Macro &amp; Market Regime Diagnosis Dashboard</h1>
+        <p class="text-xs sm:text-sm text-slate-300 mt-0.5">Live Anchor: <strong>December 30, 2026</strong> (Oct / Nov / Dec 2026) &middot; Macro &rarr; Market (CESI, Inflation, Fed NLP) vs. Market &rarr; Macro (SPX, US 10Y, DXY, BCOM + Tie-Breakers)</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <label for="cycleSelect" class="text-xs font-semibold text-slate-200">Active Cycle Phase:</label>
+        <select id="cycleSelect" class="bg-slate-800 text-white text-xs sm:text-sm font-semibold px-3 py-1.5 rounded-md border border-slate-600 focus:outline-none focus:ring-2 focus:ring-sky-400">
+          <option value="Recovery">Recovery</option>
+          <option value="Growth">Growth</option>
+          <option value="Policy Normalization" selected>Policy Normalization (2nd Loop)</option>
+          <option value="Late-Cycle Optimism">Late-Cycle Optimism</option>
+          <option value="Recession">Recession</option>
+        </select>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-5 space-y-5">
+    <!-- Scenario Presets, 3M Weighting & Mode Bar -->
+    <section class="bg-white rounded-lg border border-slate-200 p-3.5 card-shadow space-y-3">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-500 mr-1">Scenarios:</span>
+          <button data-preset="live" class="preset-btn px-3 py-1.5 rounded-md text-xs font-semibold bg-[#1b365d] text-white hover:bg-slate-800 transition">Live Dec 30, 2026</button>
+          <button data-preset="policy_rescue" class="preset-btn px-3 py-1.5 rounded-md text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">W2 Policy Rescue Pivot</button>
+          <button data-preset="supply_shock" class="preset-btn px-3 py-1.5 rounded-md text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">Hormuz Supply Shock</button>
+          <button data-preset="higher_growth" class="preset-btn px-3 py-1.5 rounded-md text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">AI Higher Growth (r*)</button>
+          <button data-preset="easy_money" class="preset-btn px-3 py-1.5 rounded-md text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">W4 Easy Money</button>
+        </div>
+        <div class="flex items-center gap-2 border-t lg:border-t-0 pt-2 lg:pt-0 border-slate-100">
+          <span class="text-xs font-semibold text-slate-600">Market Scope:</span>
+          <div class="inline-flex rounded-md border border-slate-300 overflow-hidden text-xs font-semibold">
+            <button id="modeCoreBtn" class="px-3 py-1.5 bg-white text-slate-700 hover:bg-slate-50 transition">Core 4 Vanilla</button>
+            <button id="modeExpandedBtn" class="px-3 py-1.5 bg-[#0072B2] text-white transition">Expanded 10-Asset</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3-Month Horizon Weighting Controls -->
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-2 pt-2.5 border-t border-slate-100">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-500 mr-1">Horizon Weighting:</span>
+          <button data-wmode="recency" class="wmode-btn px-3 py-1 rounded text-xs font-semibold bg-[#0072B2] text-white transition">3M Recency-Weighted (55% Dec / 30% Nov / 15% Oct)</button>
+          <button data-wmode="spot1m" class="wmode-btn px-3 py-1 rounded text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">1M Spot Only (100% Dec)</button>
+          <button data-wmode="equal3m" class="wmode-btn px-3 py-1 rounded text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">3M Equal (33% / 33% / 33%)</button>
+        </div>
+        <div id="weightSummary" class="text-xs font-mono text-slate-600 bg-slate-50 px-2.5 py-1 rounded border border-slate-200">
+          Active Weights &rarr; Dec: 55% | Nov: 30% | Oct: 15%
+        </div>
+      </div>
+    </section>
+
+    <!-- Top Live Diagnosis KPI Cards -->
+    <section class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="bg-white rounded-lg border border-slate-200 border-t-4 border-t-[#0072B2] p-4 card-shadow">
+        <div class="text-xs font-bold uppercase tracking-wider text-slate-500">Macro &rarr; Market Top Regime</div>
+        <div id="macroTopName" class="text-lg font-extrabold text-[#1b365d] mt-1">—</div>
+        <div class="flex items-center justify-between mt-1.5">
+          <span id="macroTopProb" class="text-sm font-bold text-[#0072B2]">—%</span>
+          <span id="macroVectorBadge" class="text-xs font-mono bg-slate-100 px-2 py-0.5 rounded text-slate-700">—</span>
+        </div>
+        <div id="macroRunnerUp" class="text-xs text-slate-500 mt-1.5">Runner-up: —</div>
+      </div>
+
+      <div class="bg-white rounded-lg border border-slate-200 border-t-4 border-t-[#D55E00] p-4 card-shadow">
+        <div class="text-xs font-bold uppercase tracking-wider text-slate-500">Market &rarr; Macro Top Regime</div>
+        <div id="marketTopName" class="text-lg font-extrabold text-[#1b365d] mt-1">—</div>
+        <div class="flex items-center justify-between mt-1.5">
+          <span id="marketTopProb" class="text-sm font-bold text-[#D55E00]">—%</span>
+          <span id="marketCorrBadge" class="text-xs font-semibold bg-amber-50 text-amber-800 px-2 py-0.5 rounded border border-amber-200">—</span>
+        </div>
+        <div id="marketRunnerUp" class="text-xs text-slate-500 mt-1.5">Runner-up: —</div>
+      </div>
+
+      <div class="bg-white rounded-lg border border-slate-200 border-t-4 border-t-[#7E22CE] p-4 card-shadow">
+        <div class="text-xs font-bold uppercase tracking-wider text-slate-500">Macro vs. Market Alignment</div>
+        <div id="divergenceStatus" class="text-lg font-extrabold mt-1">—</div>
+        <p id="divergenceDetail" class="text-xs text-slate-600 mt-1.5 leading-relaxed">—</p>
+      </div>
+
+      <div class="bg-white rounded-lg border border-slate-200 border-t-4 border-t-[#E69F00] p-4 card-shadow">
+        <div class="text-xs font-bold uppercase tracking-wider text-slate-500">Cycle Phase &amp; Sizing Rule</div>
+        <div id="cycleAlignStatus" class="text-lg font-extrabold text-[#1b365d] mt-1">—</div>
+        <p id="cycleAlignDetail" class="text-xs text-slate-600 mt-1.5 leading-relaxed">—</p>
+      </div>
+    </section>
+
+    <!-- Main Chart + Tactical Playbook Row -->
+    <section class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+      <div class="lg:col-span-2 bg-white rounded-lg border border-slate-200 p-4 card-shadow">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
+          <div>
+            <h2 class="text-sm font-extrabold text-[#1b365d] uppercase tracking-wide">8-Regime Probability Comparison: Macro-Implied vs. Market-Implied</h2>
+            <p class="text-xs text-slate-500">Weighted composite across Oct (M3), Nov (M2), and Dec (M1) 2026 — toggle weighting above to compare 3M vs. 1M Spot.</p>
+          </div>
+          <span id="scopeTag" class="text-xs font-semibold px-2.5 py-1 rounded bg-sky-50 text-[#0072B2] border border-sky-200 self-start sm:self-auto">Expanded 10-Asset</span>
+        </div>
+        <div class="relative h-72 w-full">
+          <canvas id="regimeChart"></canvas>
+        </div>
+      </div>
+
+      <!-- Actionable Desk Signal Panel -->
+      <div class="bg-white rounded-lg border border-slate-200 p-4 card-shadow flex flex-col justify-between">
+        <div>
+          <h2 class="text-sm font-extrabold text-[#1b365d] uppercase tracking-wide mb-2">Live Desk Synthesis &amp; Tactical Stance</h2>
+          <div id="deskSynthesis" class="text-xs text-slate-700 space-y-2 leading-relaxed"></div>
+        </div>
+        <div class="mt-4 pt-3 border-t border-slate-200">
+          <div class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">Implied Asset Bias (Top Market Regime)</div>
+          <div id="assetBiasGrid" class="grid grid-cols-2 gap-2 text-xs"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Dual Interactive Input Panels -->
+    <section class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+      <!-- LEFT: Macro -> Market Engine -->
+      <div class="bg-white rounded-lg border border-slate-200 p-4 card-shadow space-y-4">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+          <div>
+            <h2 class="text-sm font-extrabold text-[#0072B2] uppercase tracking-wide">1. Macro &rarr; Market Inputs (3M Weighted &Delta;E[G, I, R])</h2>
+            <p class="text-xs text-slate-500">Sliders adjust the most recent month (Dec M1); Oct (M3) &amp; Nov (M2) anchor the 3M decay composite.</p>
+          </div>
+        </div>
+
+        <!-- Growth Slider -->
+        <div class="bg-slate-50 rounded-md p-3 border border-slate-200">
+          <div class="flex justify-between items-center text-xs font-bold">
+            <span class="text-slate-800">Growth (&Delta;E[G]) — Citi Economic Surprise Index (US)</span>
+            <span id="valG" class="font-mono text-[#0072B2]">—</span>
+          </div>
+          <div id="trailG" class="text-[11px] font-mono text-slate-600 mt-1">Oct: +0.55 &rarr; Nov: +0.35 &rarr; Dec: -0.65</div>
+          <input id="sliderG" type="range" min="-1" max="1" step="0.05" value="-0.65" class="w-full mt-1.5" />
+          <div class="flex justify-between text-[11px] text-slate-500 mt-0.5">
+            <span>-1.0 (Dec Misses)</span>
+            <span>Live: CESI US peaked ~71 &rarr; 36 &rarr; 21.6</span>
+            <span>+1.0 (Dec Beats)</span>
+          </div>
+        </div>
+
+        <!-- Inflation Slider -->
+        <div class="bg-slate-50 rounded-md p-3 border border-slate-200">
+          <div class="flex justify-between items-center text-xs font-bold">
+            <span class="text-slate-800">Inflation (&Delta;E[I]) — CPI/PCE Surprise &amp; Breakevens</span>
+            <span id="valI" class="font-mono text-[#0072B2]">—</span>
+          </div>
+          <div id="trailI" class="text-[11px] font-mono text-slate-600 mt-1">Oct: +0.55 &rarr; Nov: +0.25 &rarr; Dec: -0.15</div>
+          <input id="sliderI" type="range" min="-1" max="1" step="0.05" value="-0.15" class="w-full mt-1.5" />
+          <div class="flex justify-between text-[11px] text-slate-500 mt-0.5">
+            <span>-1.0 (Disinflation)</span>
+            <span>Live: CPI +0.6% (Sep) &rarr; +0.4% (Oct) &rarr; BE 2.18%</span>
+            <span>+1.0 (Upside)</span>
+          </div>
+        </div>
+
+        <!-- Policy Slider + Interactive Fed NLP Scorer -->
+        <div class="bg-slate-50 rounded-md p-3 border border-slate-200">
+          <div class="flex justify-between items-center text-xs font-bold">
+            <span class="text-slate-800">Policy (&Delta;E[R]) — Federal Reserve NLP Hawkish–Dovish Score</span>
+            <span id="valR" class="font-mono text-[#D55E00]">—</span>
+          </div>
+          <div id="trailR" class="text-[11px] font-mono text-slate-600 mt-1">Oct (10–2 hold): +0.35 &rarr; Nov: +0.65 &rarr; Dec (12–0 hike): +0.85</div>
+          <input id="sliderR" type="range" min="-1" max="1" step="0.05" value="0.85" class="w-full mt-1.5" />
+          <div class="flex justify-between text-[11px] text-slate-500 mt-0.5 mb-3">
+            <span>-1.0 (Dovish Pivot)</span>
+            <span>Live: Dec 9 FOMC 12–0 Hike; 2027 Dot 4.6%</span>
+            <span>+1.0 (Hawkish)</span>
+          </div>
+
+          <div class="border-t border-slate-200 pt-2.5">
+            <div class="text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1.5">Dec 9, 2026 FOMC Natural-Language Drivers (Toggle to Re-Score Dec M1 Fed)</div>
+            <div id="fedNlpList" class="space-y-1.5 text-xs"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT: Market -> Macro Engine -->
+      <div class="bg-white rounded-lg border border-slate-200 p-4 card-shadow space-y-4">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+          <div>
+            <h2 class="text-sm font-extrabold text-[#D55E00] uppercase tracking-wide">2. Market &rarr; Macro Inversion (3M Tape: Oct / Nov / Dec 2026)</h2>
+            <p class="text-xs text-slate-500">Sliders adjust Dec (M1) signal; each card displays the 3-month trail &amp; recency-weighted composite.</p>
+          </div>
+        </div>
+
+        <div>
+          <div class="text-[11px] font-bold uppercase tracking-wider text-[#1b365d] mb-2">Core 4 Vanilla Assets</div>
+          <div id="coreAssetsContainer" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+        </div>
+
+        <div id="expandedWrapper">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-2 flex items-center justify-between">
+            <span>Expanded Tie-Breaker Assets (Curve, Breakevens, Metals &amp; Credit)</span>
+            <span id="expandedNote" class="text-[10px] font-normal text-slate-500">Active in Expanded Mode</span>
+          </div>
+          <div id="expandedAssetsContainer" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Footer Note -->
+    <footer class="text-xs text-slate-500 pb-4 flex flex-col sm:flex-row sm:justify-between gap-1">
+      <span>Data Anchor: Oct–Dec 2026 (FRED DGS10/T10YIE/DFII10/HY OAS, Portfolio Terminal SPX/DXY Oct–Nov, Investing.com Dec, Bloomberg BCOM 3M/1M, First Financial Trust Nov, FOMC Oct 28 &amp; Dec 9 SEP).</span>
+      <span>3M Recency-Weighted Model &middot; Self-contained browser app.</span>
+    </footer>
+  </main>
+
+  <script>
+    // =========================================================================
+    // 1. REGIME & CYCLE DEFINITIONS
+    // =========================================================================
+    const REGIMES = [
+      {
+        id: "policy_rescue", name: "Policy Rescue", short: "Policy Rescue", gir: [-1, -1, -1], girLabel: "G− I− R−", corr: "Positive (+/+)",
+        mkt: [ 1,  1, -1, -1,  1,  1, -1,  1,  0.0, -0.5,  0.6],
+        bias: { Equity: "Long", Duration: "Long (2Y–10Y)", USD: "Short*", Commodity: "Short", Gold: "Neutral" }
+      },
+      {
+        id: "non_infl_growth", name: "Non-Inflationary Growth", short: "Non-Infl. Growth", gir: [1, -1, -1], girLabel: "G+ I− R−", corr: "Positive (+/+)",
+        mkt: [ 1,  1, -1,  1,  1,  0, -0.5, 1,  0.0,  1.0,  0.8],
+        bias: { Equity: "Long", Duration: "Long", USD: "Short", Commodity: "Long", Gold: "Neutral" }
+      },
+      {
+        id: "easy_money", name: "Easy Money", short: "Easy Money", gir: [1, 1, -1], girLabel: "G+ I+ R−", corr: "Positive (+/+)",
+        mkt: [ 1,  0.7, -1,  1,  1,  1,  1,  1,  1.0,  1.0,  0.8],
+        bias: { Equity: "Long", Duration: "Long (Belly)", USD: "Short", Commodity: "Long", Gold: "Strong Long" }
+      },
+      {
+        id: "higher_growth", name: "Higher Growth Potential", short: "Higher Growth Pot.", gir: [1, -1, 1], girLabel: "G+ I− R+", corr: "Negative (+/−)",
+        mkt: [ 1, -1,  1, -1, -1, -0.3, -0.4, -1,  0.0,  0.1,  0.7],
+        bias: { Equity: "Long", Duration: "Short", USD: "Long", Commodity: "Short", Gold: "Neutral" }
+      },
+      {
+        id: "infl_growth", name: "Inflationary Growth", short: "Infl. Growth", gir: [1, 1, 1], girLabel: "G+ I+ R+", corr: "Negative (+/−)",
+        mkt: [ 1, -1,  1,  1, -1, -0.3,  1, -1,  0.0,  1.0,  0.6],
+        bias: { Equity: "Long", Duration: "Short", USD: "Long", Commodity: "Long", Gold: "Neutral" }
+      },
+      {
+        id: "supply_shock", name: "Supply Shock", short: "Supply Shock", gir: [-1, 1, 1], girLabel: "G− I+ R+", corr: "Positive (−/−)",
+        mkt: [-1, -1,  1,  1, -1, -0.4,  1, -1,  0.0, -0.5, -0.8],
+        bias: { Equity: "Short", Duration: "Short", USD: "Long", Commodity: "Long", Gold: "Neutral" }
+      },
+      {
+        id: "tight_policy", name: "Tight Policy", short: "Tight Policy", gir: [-1, -1, 1], girLabel: "G− I− R+", corr: "Positive (−/−)",
+        mkt: [-1, -1,  1, -1, -1, -0.4, -0.8, -1, -1.0, -0.8, -0.8],
+        bias: { Equity: "Short", Duration: "Short", USD: "Long", Commodity: "Short", Gold: "Short" }
+      },
+      {
+        id: "downside_demand", name: "Downside Demand", short: "Downside Demand", gir: [-1, 1, -1], girLabel: "G− I+ R−", corr: "Negative (−/+)",
+        mkt: [-1,  0.8,  0, -1,  1,  1,  0.8,  0.8,  0.0, -0.8, -0.8],
+        bias: { Equity: "Short", Duration: "Long (2Y–5Y)", USD: "Mixed*", Commodity: "Short", Gold: "Neutral" }
+      }
+    ];
+
+    const CYCLE_TRENDS = {
+      "Recovery":             { trend: "Long Eq, Short Dur, Short USD, Long Cmdty", alignedRegimes: ["non_infl_growth", "easy_money", "infl_growth"] },
+      "Growth":               { trend: "Long Eq, Long Cmdty", alignedRegimes: ["non_infl_growth", "easy_money", "infl_growth", "higher_growth"] },
+      "Policy Normalization": { trend: "Cond. Eq, Avoid Dur, Long USD, Long Cmdty", alignedRegimes: ["tight_policy", "supply_shock", "infl_growth", "higher_growth"] },
+      "Late-Cycle Optimism":  { trend: "Long Eq, Long Dur, Short USD", alignedRegimes: ["non_infl_growth", "easy_money", "policy_rescue"] },
+      "Recession":            { trend: "Short Eq, Long Dur, Short Cmdty", alignedRegimes: ["downside_demand", "policy_rescue"] }
+    };
+
+    const WEIGHT_MODES = {
+      recency: { label: "3M Recency (55/30/15)", w: [0.15, 0.30, 0.55] }, // [Oct M3, Nov M2, Dec M1]
+      spot1m:  { label: "1M Spot (100% Dec)",    w: [0.00, 0.00, 1.00] },
+      equal3m: { label: "3M Equal (33/33/33)",   w: [1/3,  1/3,  1/3 ] }
+    };
+
+    // =========================================================================
+    // 2. GROUNDED 3-MONTH DATA (Oct M3, Nov M2, Dec M1 2026)
+    // =========================================================================
+    const FED_NLP_ITEMS = [
+      { id: "f1", label: "Unanimous 12–0 hike (+25 bps to 4.00%–4.25%; 2nd Warsh hike)", weight: +0.30, active: true },
+      { id: "f2", label: "2027 median dot jumped +50 bps (4.1% → 4.6%; 17/18 see ≥2 hikes)", weight: +0.35, active: true },
+      { id: "f3", label: "Statement kept \"Inflation remains elevated\"; cut \"gather more info\"", weight: +0.20, active: true },
+      { id: "f4", label: "Jan 27, 2027 hike odds jumped from 67% (Dec 8) to 87% (late Dec)", weight: +0.20, active: true },
+      { id: "f5", label: "4 hawkish regional voters rotate off FOMC in 2027 (structural offset)", weight: -0.20, active: true }
+    ];
+
+    // Each asset holds [Oct M3, Nov M2, Dec M1]
+    const ASSETS = [
+      { key: "spx",    core: true,  name: "SPX (S&P 500)",        trail: "Oct −0.93% | Nov −3.10% | Dec +0.66%",   m: [-0.30, -0.75, +0.25] },
+      { key: "dur10",  core: true,  name: "US 10Y Bond (Dur.)",   trail: "Oct −32bp | Nov +1bp | Dec +15bp",       m: [+0.75, -0.05, -0.75] },
+      { key: "dxy",    core: true,  name: "DXY (US Dollar)",      trail: "Oct +0.42% | Nov +2.46% | Dec +2.33%",   m: [+0.25, +0.90, +0.90] },
+      { key: "bcom",   core: true,  name: "BCOM (Commodities)",   trail: "3M −12.98% | Dec −3.23% (123.79)",       m: [-0.65, -0.80, -0.75] },
+      { key: "dur2",   core: false, name: "US 2Y Bond (Front)",   trail: "Oct flat | Nov −20bp | Dec +7bp (4.87%)",m: [-0.15, -0.45, -0.55] },
+      { key: "curve",  core: false, name: "2s10s Curve (Steep)",  trail: "Dec +20.3bp (+4bp bear steepening)",     m: [-0.20, +0.10, +0.20] },
+      { key: "be10",   core: false, name: "10Y Breakeven (T10YIE)",trail: "Anchored 2.18% across Q4",              m: [+0.15, +0.00, -0.10] },
+      { key: "real10", core: false, name: "10Y Real Bond (DFII10)",trail: "Restrictive 2.87% real yield (Dur −)",  m: [-0.35, -0.60, -0.85] },
+      { key: "gold",   core: false, name: "Gold (Spot / Front)",  trail: "3M −15.5% | Nov −5.95% | Dec −2.5%",     m: [-0.80, -0.75, -0.70] },
+      { key: "copper", core: false, name: "Copper (Cyclical)",    trail: "$5.44/lb | Dec −1.20% | 3M soft",        m: [-0.30, -0.40, -0.35] },
+      { key: "hy",     core: false, name: "HY Credit (BAML OAS)", trail: "355 bps (tightened −16bp late Dec)",     m: [+0.20, -0.10, +0.30] }
+    ];
+
+    const PRESETS = {
+      live: {
+        cycle: "Policy Normalization",
+        G: [0.55, 0.35, -0.65], I: [0.55, 0.25, -0.15], R: [0.35, 0.65, 0.85],
+        assets: Object.fromEntries(ASSETS.map(a => [a.key, [...a.m]]))
+      },
+      policy_rescue: {
+        cycle: "Policy Normalization",
+        G: [-0.20, -0.50, -0.75], I: [-0.15, -0.45, -0.70], R: [-0.10, -0.50, -0.85],
+        assets: {
+          spx: [0.10, 0.40, 0.70], dur10: [0.30, 0.65, 0.85], dxy: [-0.20, -0.55, -0.80], bcom: [-0.25, -0.40, -0.55],
+          dur2: [0.40, 0.75, 0.90], curve: [0.30, 0.60, 0.75], be10: [-0.20, -0.40, -0.55], real10: [0.35, 0.65, 0.85],
+          gold: [0.00, 0.00, 0.00], copper: [-0.20, -0.25, -0.25], hy: [0.10, 0.30, 0.45]
+        }
+      },
+      supply_shock: {
+        cycle: "Policy Normalization",
+        G: [-0.30, -0.60, -0.85], I: [0.45, 0.75, 0.90], R: [0.40, 0.70, 0.85],
+        assets: {
+          spx: [-0.35, -0.65, -0.85], dur10: [-0.40, -0.70, -0.85], dxy: [0.40, 0.70, 0.85], bcom: [0.45, 0.75, 0.90],
+          dur2: [-0.35, -0.65, -0.80], curve: [-0.20, -0.30, -0.35], be10: [0.45, 0.70, 0.85], real10: [-0.30, -0.50, -0.65],
+          gold: [0.00, 0.00, 0.00], copper: [-0.20, -0.35, -0.45], hy: [-0.35, -0.60, -0.80]
+        }
+      },
+      higher_growth: {
+        cycle: "Growth",
+        G: [0.45, 0.65, 0.85], I: [-0.15, -0.30, -0.45], R: [0.35, 0.55, 0.75],
+        assets: {
+          spx: [0.45, 0.65, 0.85], dur10: [-0.40, -0.60, -0.75], dxy: [0.40, 0.65, 0.80], bcom: [-0.20, -0.35, -0.45],
+          dur2: [-0.35, -0.55, -0.70], curve: [-0.10, -0.15, -0.20], be10: [-0.15, -0.25, -0.30], real10: [-0.45, -0.65, -0.85],
+          gold: [0.00, 0.00, 0.00], copper: [0.10, 0.15, 0.20], hy: [0.40, 0.60, 0.75]
+        }
+      },
+      easy_money: {
+        cycle: "Late-Cycle Optimism",
+        G: [0.35, 0.55, 0.75], I: [0.25, 0.45, 0.65], R: [-0.40, -0.65, -0.85],
+        assets: {
+          spx: [0.45, 0.65, 0.85], dur10: [0.35, 0.45, 0.55], dxy: [-0.45, -0.65, -0.85], bcom: [0.40, 0.65, 0.85],
+          dur2: [0.45, 0.65, 0.85], curve: [0.45, 0.65, 0.85], be10: [0.35, 0.55, 0.75], real10: [0.45, 0.65, 0.85],
+          gold: [0.55, 0.75, 0.95], copper: [0.45, 0.65, 0.85], hy: [0.40, 0.60, 0.75]
+        }
+      }
+    };
+
+    // =========================================================================
+    // 3. STATE & WEIGHTED SCORING ENGINE
+    // =========================================================================
+    let state = {
+      cycle: "Policy Normalization",
+      expanded: true,
+      wmode: "recency",
+      G: [...PRESETS.live.G],
+      I: [...PRESETS.live.I],
+      R: [...PRESETS.live.R],
+      assets: Object.fromEntries(ASSETS.map(a => [a.key, [...a.m]])),
+      nlp: FED_NLP_ITEMS.map(x => ({ ...x }))
+    };
+
+    function wAvg(arr) {
+      const [w3, w2, w1] = WEIGHT_MODES[state.wmode].w;
+      return arr[0] * w3 + arr[1] * w2 + arr[2] * w1;
+    }
+
+    function softmax(scores, temp) {
+      const maxS = Math.max(...scores);
+      const exps = scores.map(s => Math.exp((s - maxS) / temp));
+      const sum = exps.reduce((a, b) => a + b, 0) || 1;
+      return exps.map(e => (e / sum) * 100);
+    }
+
+    function computeProbabilities() {
+      const gW = wAvg(state.G), iW = wAvg(state.I), rW = wAvg(state.R);
+      const mScores = REGIMES.map(r => (r.gir[0] * gW + r.gir[1] * iW + r.gir[2] * rW) / 1.732);
+      const macroProbs = softmax(mScores, 0.40);
+
+      const keys = ASSETS.map(a => a.key);
+      const useCount = state.expanded ? keys.length : 4;
+      const weights = [1.3, 1.3, 1.3, 1.3, 0.7, 0.6, 0.9, 0.9, 0.7, 0.6, 0.7];
+      const mkScores = REGIMES.map(r => {
+        let dot = 0, wSum = 0;
+        for (let i = 0; i < useCount; i++) {
+          const w = weights[i];
+          dot += w * r.mkt[i] * wAvg(state.assets[keys[i]]);
+          wSum += w;
+        }
+        return dot / (wSum || 1);
+      });
+      const marketProbs = softmax(mkScores, 0.24);
+      return { macroProbs, marketProbs, gW, iW, rW };
+    }
+
+    // =========================================================================
+    // 4. RENDERING & CHART
+    // =========================================================================
+    let chartInstance = null;
+
+    function fmtSign(v) {
+      const n = Number(v);
+      return (n > 0 ? "+" : "") + n.toFixed(2);
+    }
+
+    function renderFedNlp() {
+      const container = document.getElementById("fedNlpList");
+      container.innerHTML = "";
+      state.nlp.forEach(item => {
+        const row = document.createElement("label");
+        row.className = "flex items-start gap-2 cursor-pointer select-none bg-white p-1.5 rounded border border-slate-200 hover:border-sky-300";
+        const badgeCol = item.weight > 0 ? "text-[#D55E00] bg-orange-50" : "text-[#0072B2] bg-sky-50";
+        row.innerHTML = `
+          <input type="checkbox" data-nlp-id="${item.id}" ${item.active ? "checked" : ""} class="mt-0.5 rounded border-slate-300" />
+          <span class="flex-1 text-slate-700 leading-snug">${item.label}</span>
+          <span class="font-mono text-[11px] font-bold px-1.5 py-0.5 rounded ${badgeCol}">${fmtSign(item.weight)}</span>
+        `;
+        container.appendChild(row);
+      });
+
+      container.querySelectorAll("input[type='checkbox']").forEach(cb => {
+        cb.addEventListener("change", (e) => {
+          const id = e.target.getAttribute("data-nlp-id");
+          const found = state.nlp.find(x => x.id === id);
+          if (found) found.active = e.target.checked;
+          const sum = state.nlp.reduce((acc, x) => acc + (x.active ? x.weight : 0), 0);
+          state.R[2] = Math.max(-1, Math.min(1, Number(sum.toFixed(2))));
+          document.getElementById("sliderR").value = state.R[2];
+          updateDashboardOnly();
+        });
+      });
+    }
+
+    function renderAssetSliders() {
+      const coreC = document.getElementById("coreAssetsContainer");
+      const expC = document.getElementById("expandedAssetsContainer");
+      coreC.innerHTML = "";
+      expC.innerHTML = "";
+
+      ASSETS.forEach(a => {
+        const arr = state.assets[a.key];
+        const wv = wAvg(arr);
+        const card = document.createElement("div");
+        card.className = "bg-slate-50 rounded-md p-2.5 border border-slate-200 transition " + (!a.core && !state.expanded ? "opacity-45" : "");
+        const colClass = wv > 0.08 ? "text-[#0072B2]" : (wv < -0.08 ? "text-[#D55E00]" : "text-slate-600");
+        card.innerHTML = `
+          <div class="flex justify-between items-center text-xs font-bold">
+            <span class="text-slate-800">${a.name}</span>
+            <span id="aval_${a.key}" class="font-mono ${colClass}">${fmtSign(wv)}</span>
+          </div>
+          <div class="text-[10.5px] font-semibold text-slate-600 mt-0.5">${a.trail}</div>
+          <input type="range" data-asset="${a.key}" min="-1" max="1" step="0.05" value="${arr[2]}" class="w-full mt-1.5" ${!a.core && !state.expanded ? "disabled" : ""} />
+          <div id="am_${a.key}" class="text-[10px] font-mono text-slate-500 mt-0.5">Oct ${fmtSign(arr[0])} | Nov ${fmtSign(arr[1])} | Dec ${fmtSign(arr[2])}</div>
+        `;
+        (a.core ? coreC : expC).appendChild(card);
+      });
+
+      document.querySelectorAll("input[data-asset]").forEach(inp => {
+        inp.addEventListener("input", (e) => {
+          const k = e.target.getAttribute("data-asset");
+          const v = parseFloat(e.target.value);
+          state.assets[k][2] = v;
+          const arr = state.assets[k];
+          const wv = wAvg(arr);
+          const lbl = document.getElementById("aval_" + k);
+          if (lbl) {
+            lbl.textContent = fmtSign(wv);
+            lbl.className = "font-mono " + (wv > 0.08 ? "text-[#0072B2]" : (wv < -0.08 ? "text-[#D55E00]" : "text-slate-600"));
+          }
+          const mlbl = document.getElementById("am_" + k);
+          if (mlbl) mlbl.textContent = `Oct ${fmtSign(arr[0])} | Nov ${fmtSign(arr[1])} | Dec ${fmtSign(arr[2])}`;
+          updateDashboardOnly();
+        });
+      });
+    }
+
+    function updateDashboardOnly() {
+      const { macroProbs, marketProbs, gW, iW, rW } = computeProbabilities();
+      const [w3, w2, w1] = WEIGHT_MODES[state.wmode].w;
+
+      document.getElementById("weightSummary").textContent =
+        `Active Weights → Dec: ${Math.round(w1*100)}% | Nov: ${Math.round(w2*100)}% | Oct: ${Math.round(w3*100)}%`;
+
+      document.getElementById("valG").textContent = `Wtd ${fmtSign(gW)}`;
+      document.getElementById("valI").textContent = `Wtd ${fmtSign(iW)}`;
+      document.getElementById("valR").textContent = `Wtd ${fmtSign(rW)}`;
+      document.getElementById("trailG").textContent = `Oct: ${fmtSign(state.G[0])} → Nov: ${fmtSign(state.G[1])} → Dec (M1): ${fmtSign(state.G[2])}`;
+      document.getElementById("trailI").textContent = `Oct: ${fmtSign(state.I[0])} → Nov: ${fmtSign(state.I[1])} → Dec (M1): ${fmtSign(state.I[2])}`;
+      document.getElementById("trailR").textContent = `Oct: ${fmtSign(state.R[0])} → Nov: ${fmtSign(state.R[1])} → Dec (M1): ${fmtSign(state.R[2])}`;
+
+      // Refresh asset weighted readouts when weight mode switches
+      ASSETS.forEach(a => {
+        const wv = wAvg(state.assets[a.key]);
+        const lbl = document.getElementById("aval_" + a.key);
+        if (lbl) {
+          lbl.textContent = fmtSign(wv);
+          lbl.className = "font-mono " + (wv > 0.08 ? "text-[#0072B2]" : (wv < -0.08 ? "text-[#D55E00]" : "text-slate-600"));
+        }
+      });
+
+      const mRanked = REGIMES.map((r, i) => ({ ...r, p: macroProbs[i] })).sort((a, b) => b.p - a.p);
+      const mkRanked = REGIMES.map((r, i) => ({ ...r, p: marketProbs[i] })).sort((a, b) => b.p - a.p);
+
+      const mTop = mRanked[0], m2 = mRanked[1];
+      const mkTop = mkRanked[0], mk2 = mkRanked[1];
+
+      document.getElementById("macroTopName").textContent = mTop.name;
+      document.getElementById("macroTopProb").textContent = mTop.p.toFixed(1) + "% confidence";
+      document.getElementById("macroVectorBadge").textContent = mTop.girLabel;
+      document.getElementById("macroRunnerUp").textContent = `Runner-up: ${m2.short} (${m2.p.toFixed(1)}%)`;
+
+      document.getElementById("marketTopName").textContent = mkTop.name;
+      document.getElementById("marketTopProb").textContent = mkTop.p.toFixed(1) + "% confidence";
+      document.getElementById("marketCorrBadge").textContent = "Eq–Bond: " + mkTop.corr;
+      document.getElementById("marketRunnerUp").textContent = `Runner-up: ${mk2.short} (${mk2.p.toFixed(1)}%)`;
+
+      const divEl = document.getElementById("divergenceStatus");
+      const divDet = document.getElementById("divergenceDetail");
+      const sameTop = mTop.id === mkTop.id;
+      const closeSecond = mTop.id === mk2.id && (mkTop.p - mk2.p) < 12;
+
+      if (sameTop) {
+        divEl.textContent = "Aligned (" + mTop.short + ")";
+        divEl.className = "text-lg font-extrabold text-[#0072B2] mt-1";
+        divDet.textContent = `Macro expectations and ${WEIGHT_MODES[state.wmode].label} tape agree on ${mTop.name}. High-conviction directional sizing justified.`;
+      } else if (closeSecond) {
+        divEl.textContent = "Boundary Split";
+        divEl.className = "text-lg font-extrabold text-amber-700 mt-1";
+        divDet.textContent = `Macro signals ${mTop.short}, while tape straddles ${mkTop.short} (${mkTop.p.toFixed(0)}%) and ${mk2.short} (${mk2.p.toFixed(0)}%). Use pilot sizing (25%–40%) until tape breaks cleanly.`;
+      } else {
+        divEl.textContent = "Active Divergence";
+        divEl.className = "text-lg font-extrabold text-[#D55E00] mt-1";
+        divDet.textContent = `Macro points to ${mTop.short} (${mTop.girLabel}), but tape is pricing ${mkTop.short} (${mkTop.girLabel}). Stay in RV or defined-risk structures.`;
+      }
+
+      const cInfo = CYCLE_TRENDS[state.cycle];
+      const isAligned = cInfo.alignedRegimes.includes(mkTop.id);
+      const cycEl = document.getElementById("cycleAlignStatus");
+      const cycDet = document.getElementById("cycleAlignDetail");
+      cycEl.textContent = isAligned ? "Cycle-Aligned" : "Counter-Trend to Cycle";
+      cycEl.className = "text-lg font-extrabold mt-1 " + (isAligned ? "text-[#0072B2]" : "text-[#D55E00]");
+      cycDet.textContent = `${state.cycle} trend: ${cInfo.trend}. ` +
+        (isAligned ? "Tactical regime aligns with cycle prior—normal vol budget." : "Tactical regime opposes active cycle phase—cap size & enforce tight technical stops.");
+
+      const syn = document.getElementById("deskSynthesis");
+      const confRule = mkTop.p >= 55 ? "Top market regime exceeds 55% conviction—press directional vol toward 15%–18% Gross (10%–20% band, RV ≤ ⅓)." :
+        "Top market regime is below 55% conviction—hold pilot sizing (11%–13% Gross, RV capped ≤ ⅓) until tape confirms.";
+      syn.innerHTML = `
+        <p><strong>${WEIGHT_MODES[state.wmode].label} Macro:</strong> Weighted &Delta;E[G] ${fmtSign(gW)}, &Delta;E[I] ${fmtSign(iW)}, &Delta;E[R] ${fmtSign(rW)} map to <strong>${mTop.name}</strong> (${mTop.p.toFixed(1)}%).</p>
+        <p><strong>Tape Inversion (${state.expanded ? "10-Asset" : "Core 4"}):</strong> Weighted price action implies <strong>${mkTop.name}</strong> (${mkTop.p.toFixed(1)}%), followed by <strong>${mk2.name}</strong> (${mk2.p.toFixed(1)}%).</p>
+        <p><strong>Execution Protocol:</strong> ${confRule} Stock–bond correlation in ${mkTop.short} is <strong>${mkTop.corr}</strong>.</p>
+      `;
+
+      const biasGrid = document.getElementById("assetBiasGrid");
+      biasGrid.innerHTML = "";
+      Object.entries(mkTop.bias).forEach(([asset, dir]) => {
+        const isLong = dir.includes("Long") || dir.includes("Bid");
+        const isShort = dir.includes("Short") || dir.includes("Soft");
+        const cls = isLong ? "bg-sky-50 text-[#0072B2] border-sky-200" : (isShort ? "bg-orange-50 text-[#D55E00] border-orange-200" : "bg-slate-100 text-slate-700 border-slate-200");
+        biasGrid.innerHTML += `<div class="px-2.5 py-1.5 rounded border ${cls} flex justify-between items-center font-semibold"><span>${asset}</span><span>${dir}</span></div>`;
+      });
+
+      const labels = REGIMES.map(r => r.short + " (" + r.girLabel + ")");
+      if (!chartInstance) {
+        const ctx = document.getElementById("regimeChart").getContext("2d");
+        chartInstance = new Chart(ctx, {
+          type: "bar",
+          data: {
+            labels,
+            datasets: [
+              { label: "Macro → Market (%)", data: macroProbs, backgroundColor: "#0072B2", borderRadius: 3 },
+              { label: "Market → Macro (%)", data: marketProbs, backgroundColor: "#D55E00", borderRadius: 3 }
+            ]
+          },
+          options: {
+            indexAxis: "y",
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+              x: { beginAtZero: true, max: 60, grid: { color: "#e2e8f0" }, ticks: { callback: v => v + "%", font: { size: 11 } } },
+              y: { grid: { display: false }, ticks: { font: { size: 11, weight: "600" }, color: "#1e293b" } }
+            },
+            plugins: {
+              legend: { position: "top", labels: { font: { size: 11, weight: "600" }, boxWidth: 14 } },
+              tooltip: { callbacks: { label: ctx => `${ctx.dataset.label}: ${ctx.parsed.x.toFixed(1)}%` } }
+            }
+          }
+        });
+      } else {
+        chartInstance.data.datasets[0].data = macroProbs;
+        chartInstance.data.datasets[1].data = marketProbs;
+        chartInstance.options.scales.x.max = Math.max(50, Math.ceil(Math.max(...macroProbs, ...marketProbs) / 10) * 10 + 5);
+        chartInstance.update();
+      }
+    }
+
+    function updateAll() {
+      document.getElementById("cycleSelect").value = state.cycle;
+      document.getElementById("sliderG").value = state.G[2];
+      document.getElementById("sliderI").value = state.I[2];
+      document.getElementById("sliderR").value = state.R[2];
+      document.getElementById("scopeTag").textContent = (state.expanded ? "Expanded 10-Asset" : "Core 4 Vanilla") + " · " + WEIGHT_MODES[state.wmode].label;
+      document.getElementById("expandedNote").textContent = state.expanded ? "Active in Expanded Mode" : "Disabled (Core 4 Mode)";
+      document.getElementById("modeCoreBtn").className = "px-3 py-1.5 transition " + (!state.expanded ? "bg-[#0072B2] text-white" : "bg-white text-slate-700 hover:bg-slate-50");
+      document.getElementById("modeExpandedBtn").className = "px-3 py-1.5 transition " + (state.expanded ? "bg-[#0072B2] text-white" : "bg-white text-slate-700 hover:bg-slate-50");
+      renderAssetSliders();
+      updateDashboardOnly();
+    }
+
+    // Event bindings
+    document.getElementById("cycleSelect").addEventListener("change", (e) => { state.cycle = e.target.value; updateDashboardOnly(); });
+    document.getElementById("sliderG").addEventListener("input", (e) => { state.G[2] = parseFloat(e.target.value); updateDashboardOnly(); });
+    document.getElementById("sliderI").addEventListener("input", (e) => { state.I[2] = parseFloat(e.target.value); updateDashboardOnly(); });
+    document.getElementById("sliderR").addEventListener("input", (e) => { state.R[2] = parseFloat(e.target.value); updateDashboardOnly(); });
+    document.getElementById("modeCoreBtn").addEventListener("click", () => { state.expanded = false; updateAll(); });
+    document.getElementById("modeExpandedBtn").addEventListener("click", () => { state.expanded = true; updateAll(); });
+
+    document.querySelectorAll(".wmode-btn").forEach(btn => {
+      btn.addEventListener("click", (e) => {
+        state.wmode = e.target.getAttribute("data-wmode");
+        document.querySelectorAll(".wmode-btn").forEach(b => {
+          b.className = "wmode-btn px-3 py-1 rounded text-xs font-semibold transition " +
+            (b === e.target ? "bg-[#0072B2] text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200");
+        });
+        document.getElementById("scopeTag").textContent = (state.expanded ? "Expanded 10-Asset" : "Core 4 Vanilla") + " · " + WEIGHT_MODES[state.wmode].label;
+        updateDashboardOnly();
+      });
+    });
+
+    document.querySelectorAll(".preset-btn").forEach(btn => {
+      btn.addEventListener("click", (e) => {
+        const key = e.target.getAttribute("data-preset");
+        const p = PRESETS[key];
+        if (!p) return;
+        state.cycle = p.cycle;
+        state.G = [...p.G];
+        state.I = [...p.I];
+        state.R = [...p.R];
+        state.assets = Object.fromEntries(Object.entries(p.assets).map(([k, arr]) => [k, [...arr]]));
+        if (key === "live") {
+          state.nlp = FED_NLP_ITEMS.map(x => ({ ...x }));
+          renderFedNlp();
+        }
+        document.querySelectorAll(".preset-btn").forEach(b => {
+          b.className = "preset-btn px-3 py-1.5 rounded-md text-xs font-semibold transition " +
+            (b === e.target ? "bg-[#1b365d] text-white hover:bg-slate-800" : "bg-slate-100 text-slate-700 hover:bg-slate-200");
+        });
+        updateAll();
+      });
+    });
+
+    // Init
+    renderFedNlp();
+    updateAll();
+  </script>
+
+  <script>
+    (async function loadLiveSnapshot() {
+      if (window.location.protocol === "file:") return;
+      try {
+        const res = await fetch("./data/live_data.json?ts=" + Date.now(), { cache: "no-store" });
+        if (!res.ok) return;
+        const snap = await res.json();
+        if (!snap || !snap.assets) return;
+        let updatedCount = 0;
+        ASSETS.forEach(a => {
+          const item = snap.assets[a.key];
+          if (item && Array.isArray(item.m) && item.m.length === 3) {
+            a.m = item.m;
+            if (item.trail) a.trail = item.trail;
+            state.assets[a.key] = [...item.m];
+            PRESETS.live.assets[a.key] = [...item.m];
+            updatedCount++;
+          }
+        });
+        if (updatedCount > 0) {
+          const anchorP = document.querySelector("header p");
+          if (anchorP && snap.date_label) {
+            anchorP.innerHTML = `Live Anchor: <strong>${snap.date_label}</strong> (Auto-refreshed ${snap.updated_at || ""}) &middot; Macro &rarr; Market vs. Market &rarr; Macro (Core-4 + Tie-Breakers)`;
+          }
+          renderAssetSliders();
+          updateDashboardOnly();
+        }
+      } catch (e) {
+        console.warn("Live snapshot unavailable; using embedded baseline.", e);
+      }
+    })();
+  </script>
+</body>
+</html>
