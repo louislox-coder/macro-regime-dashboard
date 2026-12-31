@@ -1,8 +1,106 @@
 {
-  "updated_at": "2026-12-30 UTC (embedded baseline)",
-  "date_label": "December 30, 2026",
-  "assets": {},
-  "warnings": [
-    "Seed file \u2014 run GitHub Action 'Refresh Macro Regime Dashboard' to populate live FRED + yfinance data."
-  ]
+  "updated_at": "2026-12-31 05:49 UTC",
+  "date_label": "December 31, 2026",
+  "assets": {
+    "spx": {
+      "m": [
+        -0.21,
+        -0.69,
+        -0.04
+      ],
+      "trail": "M3 -0.93% | M2 -3.10% | M1 -0.18% (Spot 7,331.44)",
+      "source": "yfinance:^GSPC"
+    },
+    "dxy": {
+      "m": [
+        0.17,
+        0.99,
+        1.0
+      ],
+      "trail": "M3 +0.42% | M2 +2.46% | M1 +2.53% (Spot 107.03)",
+      "source": "yfinance:DX-Y.NYB"
+    },
+    "bcom": {
+      "m": [
+        0.8,
+        -1.0,
+        -1.0
+      ],
+      "trail": "M3 +3.99% | M2 -12.62% | M1 -6.33% (Spot 27.51)",
+      "source": "yfinance:DBC"
+    },
+    "gold": {
+      "m": [
+        -1.0,
+        -1.0,
+        -0.42
+      ],
+      "trail": "M3 -6.87% | M2 -5.98% | M1 -2.12% (Spot 3,588.00)",
+      "source": "yfinance:GC=F"
+    },
+    "copper": {
+      "m": [
+        -0.26,
+        -1.0,
+        1.0
+      ],
+      "trail": "M3 -1.53% | M2 -15.43% | M1 +17.59% (Spot 6.42)",
+      "source": "yfinance:HG=F"
+    },
+    "dur10": {
+      "m": [
+        1.0,
+        0.03,
+        -0.4
+      ],
+      "trail": "5.07% (\u0394: -35/-1/+14bp)",
+      "source": "FRED:DGS10"
+    },
+    "dur2": {
+      "m": [
+        0.91,
+        -0.51,
+        -0.31
+      ],
+      "trail": "4.85% (\u0394: -32/+18/+11bp)",
+      "source": "FRED:DGS2"
+    },
+    "curve": {
+      "m": [
+        -0.12,
+        -0.76,
+        0.16
+      ],
+      "trail": "0.23% (\u0394: -3/-19/+4bp)",
+      "source": "FRED:T10Y2Y"
+    },
+    "be10": {
+      "m": [
+        -0.1,
+        -0.95,
+        0.05
+      ],
+      "trail": "2.16% (\u0394: -2/-19/+1bp)",
+      "source": "FRED:T10YIE"
+    },
+    "real10": {
+      "m": [
+        1.0,
+        -0.6,
+        -0.37
+      ],
+      "trail": "2.89% (\u0394: -33/+18/+11bp)",
+      "source": "FRED:DFII10"
+    },
+    "hy": {
+      "m": [
+        -0.64,
+        -0.32,
+        0.18
+      ],
+      "trail": "351 bps (3M \u0394: +32/+16/-9bp)",
+      "source": "FRED:BAMLH0A0HYM2"
+    }
+  },
+  "warnings": []
 }
