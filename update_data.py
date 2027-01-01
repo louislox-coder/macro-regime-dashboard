@@ -282,8 +282,8 @@ def main() -> None:
     # --- 3. Slow-Moving Cycle Phase Layer (6 Indicators) ---
     cycle_indicators = {
         "core_cpi_yoy": 2.9,
-        "pmi": 49.8,
-        "pmi_source": "Baseline (Dec 2026)",
+        "pmi": 55.4,
+        "pmi_source": "ISM Mfg PMI (Nov 2026)",
         "unrate": 4.0,
         "sahm": 0.15,
         "ff_6m_bps": 50.0,
@@ -368,7 +368,7 @@ def main() -> None:
     cycle_diag["indicators"] = cycle_indicators
     cycle_diag["live_sources"] = cycle_live_count
 
-    # --- 4. 6-Month Monthly Trend Series for Dashboard Charts ---
+    # --- 4. Macro (6M Monthly) & Market (63-Day Daily) Trend Series for Dashboard Charts ---
     def last6_vals(series: pd.Series, scale: float = 1.0, decimals: int = 2):
         m = series.resample("ME").last().dropna().tail(6)
         return [round(float(v) * scale, decimals) for v in m.values], [d.strftime("%b '%y") for d in m.index]
@@ -380,43 +380,55 @@ def main() -> None:
         yoy = (m / m.shift(12) - 1.0) * 100.0
         return [round(float(v), decimals) for v in yoy.dropna().tail(6).values]
 
-    trends_macro = {}
-    trends_market = {}
-    trend_labels = []
+    trends_macro = {
+        "labels": ["Jul '26", "Aug '26", "Sep '26", "Oct '26", "Nov '26", "Dec '26*"],
+        "ism_pmi": [55.6, 54.6, 54.5, 55.5, 55.4, cycle_indicators["pmi"]],
+    }
     if fred_key:
-        for tkey, sid, mult in [("dgs10", "DGS10", 1.0), ("dgs2", "DGS2", 1.0), ("real10", "DFII10", 1.0), ("curve", "T10Y2Y", 1.0)]:
-            if sid in fred_latest:
-                vals, lbls = last6_vals(fred_latest[sid], mult, 2)
-                if len(vals) == 6:
-                    trends_market[tkey] = vals
-                    trend_labels = lbls
-        if "T10YIE" in fred_latest:
-            vals, _ = last6_vals(fred_latest["T10YIE"], 1.0, 2)
-            if len(vals) == 6:
-                trends_macro["be10"] = vals
-        if "BAMLH0A0HYM2" in fred_latest:
-            vals, _ = last6_vals(fred_latest["BAMLH0A0HYM2"], 100.0, 0)
-            if len(vals) == 6:
-                trends_macro["hy_oas_bps"] = vals
-        for mkey, local_var, is_yoy in [("core_cpi_yoy", "cpi_s", True), ("indpro_yoy", "ip_s", True), ("unrate", "u_s", False), ("fed_funds", "ff_s", False)]:
+        for mkey, local_var, is_yoy in [("core_cpi_yoy", "cpi_s", True), ("unrate", "u_s", False), ("fed_funds", "ff_s", False)]:
             s_obj = locals().get(local_var)
             if s_obj is not None:
                 vals = last6_yoy(s_obj, 2) if is_yoy else last6_vals(s_obj, 1.0, 2)[0]
                 if len(vals) == 6:
                     trends_macro[mkey] = vals
+                    if not is_yoy:
+                        _, lbls = last6_vals(s_obj, 1.0, 2)
+                        trends_macro["labels"] = lbls
 
-    for tkey, ticker in [("spx", "^GSPC"), ("dxy", "DX-Y.NYB"), ("bcom", "DJP"), ("gold", "GC=F")]:
+    # Daily market tape (last ~63 trading days) aligned across yfinance + FRED
+    daily_frames = {}
+    yf_daily_specs = [
+        ("spx", "^GSPC"),
+        ("dxy", "DX-Y.NYB"),
+        ("bcom", "DJP"),
+        ("gold", "GC=F"),
+        ("copper", "HG=F"),
+        ("oil", "BZ=F"),
+    ]
+    for mkey, ticker in yf_daily_specs:
         try:
-            df_t = yf.download(ticker, period="9mo", interval="1d", progress=False, auto_adjust=True)
-            if not df_t.empty:
-                close_s = df_t["Close"].iloc[:, 0] if isinstance(df_t["Close"], pd.DataFrame) else df_t["Close"]
-                vals, lbls = last6_vals(close_s.dropna(), 1.0, 2)
-                if len(vals) == 6:
-                    trends_market[tkey] = vals
-                    if not trend_labels:
-                        trend_labels = lbls
-        except Exception:
-            pass
+            df_d = yf.download(ticker, period="4mo", interval="1d", progress=False, auto_adjust=True)
+            if not df_d.empty:
+                close_s = df_d["Close"].iloc[:, 0] if isinstance(df_d["Close"], pd.DataFrame) else df_d["Close"]
+                close_s.index = pd.to_datetime(close_s.index).tz_localize(None)
+                daily_frames[mkey] = close_s.dropna()
+        except Exception as exc:
+            errors.append(f"Daily {mkey} ({ticker}): {exc}")
+
+    if fred_key:
+        for mkey, sid in [("dgs10", "DGS10"), ("real10", "DFII10"), ("be10", "T10YIE"), ("curve", "T10Y2Y"), ("hy_oas", "BAMLH0A0HYM2")]:
+            if sid in fred_latest:
+                s_f = fred_latest[sid].copy()
+                s_f.index = pd.to_datetime(s_f.index).tz_localize(None)
+                daily_frames[mkey] = s_f.dropna()
+
+    market_daily = {}
+    if daily_frames:
+        df_all = pd.DataFrame(daily_frames).sort_index().ffill().dropna(how="all").tail(63)
+        if len(df_all) >= 10:
+            market_daily["labels"] = [d.strftime("%b %d") for d in df_all.index]
+            for col in df_all.columns:
+                market_daily[col] = [None if pd.isna(v) else round(float(v), 2) for v in df_all[col].values]
 
     payload = {
         "updated_at": now_utc,
@@ -424,10 +436,9 @@ def main() -> None:
         "assets": assets,
         "cycle_phase": cycle_diag,
         "trends": {
-            "labels": trend_labels,
             "macro": trends_macro,
-            "market": trends_market,
-        } if trend_labels else {},
+            "market_daily": market_daily,
+        },
         "warnings": errors,
     }
 

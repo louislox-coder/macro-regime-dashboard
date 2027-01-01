@@ -40,3 +40,7 @@ On page load, the dashboard auto-syncs the Active Cycle Phase dropdown to the li
 ## Latest Dashboard Updates
 - Renamed regime models to **Macro data** and **Market implied** and standardized active cycle phase to **Policy Normalization**.
 - Added interactive **Key Macro Variables & Market Data Trend (6M Trajectory)** Chart.js panels auto-hydrated by `update_data.py` -> `data/live_data.json`.
+
+### Trend Chart Architecture
+- **Macro Data Trend (6M Monthly):** Tab 1 `Cycle Indicator` (Core CPI YoY, Fed Funds, UNRATE on left %; ISM Mfg PMI on right 35-65) and Tab 2 `Regime Indicator` (US CESI, Inflation Surprise, Fed NLP Hawkish-Dovish Score).
+- **Market Data Trend (Daily Tape):** Tab 1 `Core Assets` (daily SPX, DXY, BCOM, Gold rebased=100 + US 10Y %) and Tab 2 `Supplementary` (daily Copper, Oil rebased=100 + 10Y Real, 10Y Breakeven, 2s10s, HY OAS %).
