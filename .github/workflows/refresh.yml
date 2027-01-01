@@ -2,8 +2,8 @@ name: Refresh Macro Regime Dashboard
 
 on:
   schedule:
-    # Runs every Monday at 00:00 UTC (08:00 HKT)
-    - cron: "0 0 * * 1"
+    # Runs Tuesday–Saturday at 00:00 UTC (08:00 HKT), right after Mon–Fri US NY close & FRED updates
+    - cron: "0 0 * * 2-6"
   workflow_dispatch: {}
 
 permissions:
@@ -29,6 +29,7 @@ jobs:
       - name: Fetch live market & macro series
         env:
           FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
+          ISM_PMI: ${{ vars.ISM_PMI }}
         run: python update_data.py
 
       - name: Commit updated data snapshot
