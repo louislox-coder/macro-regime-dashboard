@@ -368,11 +368,66 @@ def main() -> None:
     cycle_diag["indicators"] = cycle_indicators
     cycle_diag["live_sources"] = cycle_live_count
 
+    # --- 4. 6-Month Monthly Trend Series for Dashboard Charts ---
+    def last6_vals(series: pd.Series, scale: float = 1.0, decimals: int = 2):
+        m = series.resample("ME").last().dropna().tail(6)
+        return [round(float(v) * scale, decimals) for v in m.values], [d.strftime("%b '%y") for d in m.index]
+
+    def last6_yoy(series: pd.Series, decimals: int = 2):
+        m = series.resample("ME").last().dropna()
+        if len(m) < 13:
+            return []
+        yoy = (m / m.shift(12) - 1.0) * 100.0
+        return [round(float(v), decimals) for v in yoy.dropna().tail(6).values]
+
+    trends_macro = {}
+    trends_market = {}
+    trend_labels = []
+    if fred_key:
+        for tkey, sid, mult in [("dgs10", "DGS10", 1.0), ("dgs2", "DGS2", 1.0), ("real10", "DFII10", 1.0), ("curve", "T10Y2Y", 1.0)]:
+            if sid in fred_latest:
+                vals, lbls = last6_vals(fred_latest[sid], mult, 2)
+                if len(vals) == 6:
+                    trends_market[tkey] = vals
+                    trend_labels = lbls
+        if "T10YIE" in fred_latest:
+            vals, _ = last6_vals(fred_latest["T10YIE"], 1.0, 2)
+            if len(vals) == 6:
+                trends_macro["be10"] = vals
+        if "BAMLH0A0HYM2" in fred_latest:
+            vals, _ = last6_vals(fred_latest["BAMLH0A0HYM2"], 100.0, 0)
+            if len(vals) == 6:
+                trends_macro["hy_oas_bps"] = vals
+        for mkey, local_var, is_yoy in [("core_cpi_yoy", "cpi_s", True), ("indpro_yoy", "ip_s", True), ("unrate", "u_s", False), ("fed_funds", "ff_s", False)]:
+            s_obj = locals().get(local_var)
+            if s_obj is not None:
+                vals = last6_yoy(s_obj, 2) if is_yoy else last6_vals(s_obj, 1.0, 2)[0]
+                if len(vals) == 6:
+                    trends_macro[mkey] = vals
+
+    for tkey, ticker in [("spx", "^GSPC"), ("dxy", "DX-Y.NYB"), ("bcom", "DJP"), ("gold", "GC=F")]:
+        try:
+            df_t = yf.download(ticker, period="9mo", interval="1d", progress=False, auto_adjust=True)
+            if not df_t.empty:
+                close_s = df_t["Close"].iloc[:, 0] if isinstance(df_t["Close"], pd.DataFrame) else df_t["Close"]
+                vals, lbls = last6_vals(close_s.dropna(), 1.0, 2)
+                if len(vals) == 6:
+                    trends_market[tkey] = vals
+                    if not trend_labels:
+                        trend_labels = lbls
+        except Exception:
+            pass
+
     payload = {
         "updated_at": now_utc,
         "date_label": today_label,
         "assets": assets,
         "cycle_phase": cycle_diag,
+        "trends": {
+            "labels": trend_labels,
+            "macro": trends_macro,
+            "market": trends_market,
+        } if trend_labels else {},
         "warnings": errors,
     }
 

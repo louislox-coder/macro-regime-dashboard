@@ -36,3 +36,7 @@ Every scheduled run of `update_data.py` also reassesses the prevailing **Active 
 - **High-Yield OAS** (`BAMLH0A0HYM2`)
 
 On page load, the dashboard auto-syncs the Active Cycle Phase dropdown to the live model suggestion while keeping full manual PM override control.
+
+## Latest Dashboard Updates
+- Renamed regime models to **Macro data** and **Market implied** and standardized active cycle phase to **Policy Normalization**.
+- Added interactive **Key Macro Variables & Market Data Trend (6M Trajectory)** Chart.js panels auto-hydrated by `update_data.py` -> `data/live_data.json`.
