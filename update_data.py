@@ -93,7 +93,7 @@ def validate_series(
     return True, "ok"
 
 
-def fetch_fred_series(series_id: str, api_key: str, days_back: int = 560) -> pd.Series:
+def fetch_fred_series(series_id: str, api_key: str, days_back: int = 900) -> pd.Series:
     """Fetch a daily or monthly series from the official St. Louis Fed FRED API."""
     start = (dt.date.today() - dt.timedelta(days=days_back)).isoformat()
     url = (
@@ -615,7 +615,7 @@ def main() -> None:
 
     if fred_key:
         try:
-            cpi_s = fetch_fred_series("CPILFESL", fred_key, days_back=560).resample("ME").last().dropna()
+            cpi_s = fetch_fred_series("CPILFESL", fred_key, days_back=900).resample("ME").last().dropna()
             if len(cpi_s) >= 13:
                 cycle_indicators["core_cpi_yoy"] = round((cpi_s.iloc[-1] / cpi_s.iloc[-13] - 1.0) * 100.0, 2)
                 cycle_live_count += 1
@@ -623,7 +623,7 @@ def main() -> None:
             errors.append(f"Cycle CPILFESL: {exc}")
 
         try:
-            ip_s = fetch_fred_series("INDPRO", fred_key, days_back=560).resample("ME").last().dropna()
+            ip_s = fetch_fred_series("INDPRO", fred_key, days_back=900).resample("ME").last().dropna()
             if len(ip_s) >= 13:
                 cycle_indicators["indpro_yoy"] = round((ip_s.iloc[-1] / ip_s.iloc[-13] - 1.0) * 100.0, 2)
                 cycle_live_count += 1
@@ -640,7 +640,7 @@ def main() -> None:
                 errors.append(f"Invalid ISM_PMI override: {env_pmi}")
         else:
             try:
-                no_s = fetch_fred_series("AMTMNO", fred_key, days_back=560).resample("ME").last().dropna()
+                no_s = fetch_fred_series("AMTMNO", fred_key, days_back=900).resample("ME").last().dropna()
                 if len(no_s) >= 13:
                     no_yoy = (no_s.iloc[-1] / no_s.iloc[-13] - 1.0) * 100.0
                     pmi_proxy = float(np.clip(49.5 + 0.55 * cycle_indicators["indpro_yoy"] + 0.35 * no_yoy, 38.0, 65.0))
@@ -651,7 +651,7 @@ def main() -> None:
                 errors.append(f"Cycle PMI proxy (AMTMNO): {exc}")
 
         try:
-            u_s = fetch_fred_series("UNRATE", fred_key, days_back=420).resample("ME").last().dropna()
+            u_s = fetch_fred_series("UNRATE", fred_key, days_back=540).resample("ME").last().dropna()
             cycle_indicators["unrate"] = round(float(u_s.iloc[-1]), 2)
             cycle_live_count += 1
         except Exception as exc:
@@ -665,7 +665,7 @@ def main() -> None:
             errors.append(f"Cycle SAHMREALTIME: {exc}")
 
         try:
-            ff_s = fetch_fred_series("FEDFUNDS", fred_key, days_back=400).resample("ME").last().dropna()
+            ff_s = fetch_fred_series("FEDFUNDS", fred_key, days_back=540).resample("ME").last().dropna()
             ff_now = float(ff_s.iloc[-1])
             ff_6m = float(ff_s.iloc[-7]) if len(ff_s) >= 7 else float(ff_s.iloc[0])
             cycle_indicators["ff_6m_bps"] = round((ff_now - ff_6m) * 100.0, 0)
